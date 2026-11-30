@@ -29,6 +29,7 @@
 
 ## [Unreleased][]
 ### Added
+- ListenBrainz: added ListenBrainz integration (compatible with all my other scripts using it). Requires an user token. User's listening history will be downloaded and kept in sync whenever is needed, ready to be used on stats based on listens/playcounts and time ranges.
 - UI: new setting to modify the degree of point filling for bar-based charts. i.e. Instead of using the entire available width, it will leave blank spaces between points if using any value below 100%.
 - UI: new setting to modify and control how chart title is shown (previously on menus).
 - UI: new setting to control X-Y grids opacity.

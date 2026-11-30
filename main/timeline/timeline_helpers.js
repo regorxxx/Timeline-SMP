@@ -1,5 +1,5 @@
 ﻿'use strict';
-//17/04/26
+//30/11/26
 
 /* exported getData, getDataAsync */
 
@@ -317,7 +317,7 @@ async function getDataAsync({
 				: (await fb.TitleFormat(_bt(z)).EvalWithMetadbsAsync(handleList)).map((val) => val.split(splitter)); //Z
 			const bSingleY = !Number.isNaN(Number(y));
 			const seriesCounters = option === 'timeline playcount'
-				? optionArg && optionArg.timePeriod
+				? optionArg && optionArg.timePeriod || listenBrainz && listenBrainz.token
 					? (await getPlayCountV2(handleList, optionArg.timePeriod, optionArg.timeKey, optionArg.fromDate, true, listenBrainz)).map((v) => v.playCount)
 					: (await fb.TitleFormat(globTags.playCount).EvalWithMetadbsAsync(handleList)).map(Number)
 				: bSingleY
@@ -361,7 +361,7 @@ async function getDataAsync({
 			const xTags = noSplitTags.has(x.toUpperCase().replace(/\|.*/, ''))
 				? (await fb.TitleFormat(xTag).EvalWithMetadbsAsync(handleList)).map((val) => [val])
 				: (await fb.TitleFormat(xTag).EvalWithMetadbsAsync(handleList)).map((val) => val.split(splitter));
-			const playCount = optionArg && optionArg.timePeriod
+			const playCount = optionArg && optionArg.timePeriod || listenBrainz && listenBrainz.token
 				? (await getPlayCountV2(handleList, optionArg.timePeriod, optionArg.timeKey, optionArg.fromDate, true, listenBrainz)).map((v) => v.playCount)
 				: await fb.TitleFormat(globTags.playCount).EvalWithMetadbsAsync(handleList);
 			const skipCount = bIncludeSkip
@@ -379,7 +379,7 @@ async function getDataAsync({
 			const xTags = noSplitTags.has(x.toUpperCase().replace(/\|.*/, ''))
 				? (await fb.TitleFormat(xTag).EvalWithMetadbsAsync(handleList)).map((val) => [val])
 				: (await fb.TitleFormat(xTag).EvalWithMetadbsAsync(handleList)).map((val) => val.split(splitter));
-			const playCount = optionArg && optionArg.timePeriod
+			const playCount = optionArg && optionArg.timePeriod || listenBrainz && listenBrainz.token
 				? (await getPlayCountV2(handleList, optionArg.timePeriod, optionArg.timeKey, optionArg.fromDate, true, listenBrainz)).map((v) => v.playCount)
 				: await fb.TitleFormat(globTags.playCount).EvalWithMetadbsAsync(handleList);
 			data = getDataHelpers.playcountPeriod(xTags, playCount, handleList, bUseId, bIncludeHandles);
@@ -405,7 +405,7 @@ async function getDataAsync({
 			const xTags = noSplitTags.has(x.toUpperCase().replace(/\|.*/, ''))
 				? (await fb.TitleFormat(_bt(x)).EvalWithMetadbsAsync(handleList)).map((val) => [val])
 				: (await fb.TitleFormat(_bt(x)).EvalWithMetadbsAsync(handleList)).map((val) => val.split(splitter));
-			const playCount = optionArg && optionArg.timePeriod
+			const playCount = optionArg && optionArg.timePeriod || listenBrainz && listenBrainz.token
 				? (await getPlayCountV2(handleList, optionArg.timePeriod, optionArg.timeKey, optionArg.fromDate, true, listenBrainz)).map((v) => v.playCount)
 				: await fb.TitleFormat(globTags.playCount).EvalWithMetadbsAsync(handleList);
 			const method = option === 'playcount worldmap region' ? 'playcountWorldMapRegion' : 'playcountWorldMap';
@@ -433,7 +433,7 @@ async function getDataAsync({
 			const xTags = noSplitTags.has(x.toUpperCase().replace(/\|.*/, ''))
 				? (await fb.TitleFormat(_bt(x)).EvalWithMetadbsAsync(handleList)).map((val) => [val])
 				: (await fb.TitleFormat(_bt(x)).EvalWithMetadbsAsync(handleList)).map((val) => val.split(splitter));
-			const playCount = optionArg && optionArg.timePeriod
+			const playCount = optionArg && optionArg.timePeriod || listenBrainz && listenBrainz.token
 				? (await getPlayCountV2(handleList, optionArg.timePeriod, optionArg.timeKey, optionArg.fromDate, true, listenBrainz)).map((v) => v.playCount)
 				: await fb.TitleFormat(globTags.playCount).EvalWithMetadbsAsync(handleList);
 			data = getDataHelpers.playcountWorldMapCity(xTags, playCount, handleList, worldMapTags.concat(worldMapData), bIncludeHandles);
@@ -441,7 +441,7 @@ async function getDataAsync({
 		}
 		case 'playcount period': {
 			const bIncludeSkip = optionArg && optionArg.bSkipCount;
-			const listens = (optionArg && optionArg.timePeriod
+			const listens = (optionArg && optionArg.timePeriod || listenBrainz && listenBrainz.token
 				? await getPlayCountV2(handleList, optionArg.timePeriod, optionArg.timeKey, optionArg.fromDate, true, listenBrainz)
 				: await getPlayCountV2(handleList, Infinity, 'Weeks', void (0), true, listenBrainz)
 			).map((v) => v.listens);

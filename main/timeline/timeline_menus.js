@@ -1,13 +1,15 @@
 ﻿'use strict';
-//02/10/26
+//30/11/26
 
 /* exported onLbtnUpPoint, onLbtnUpSettings, onRbtnUpImportSettings */
 
-/* global _p:readable, checkQuery:readable, globTags:readable, globQuery:readable, round:readable, capitalizeAll:readable, properties:readable, WshShell:readable, popup:readable, _qCond:readable, overwriteProperties:readable, checkUpdate:readable, globSettings:readable , isArrayEqual:readable, _b:readable, folders:readable, dynQueryMode:readable, refreshData:readable, queryJoin:readable, queryReplaceWithCurrent:readable, selectedHandle:readable, VK_SHIFT:readable, fallbackTagsQuery:readable, getTimeRange:readable, timePeriods:readable, charts:readable */
+/* global _p:readable, checkQuery:readable, globTags:readable, globQuery:readable, round:readable, capitalizeAll:readable, properties:readable, WshShell:readable, popup:readable, _qCond:readable, overwriteProperties:readable, checkUpdate:readable, globSettings:readable , isArrayEqual:readable, _b:readable, folders:readable, dynQueryMode:readable, refreshData:readable, queryJoin:readable, queryReplaceWithCurrent:readable, selectedHandle:readable, VK_SHIFT:readable, fallbackTagsQuery:readable, getTimeRange:readable, timePeriods:readable, charts:readable,isString:readable */
 include('..\\..\\helpers\\helpers_xxx_file.js');
-/* global _open:readable, utf8:readable */
+/* global _open:readable, utf8:readable, _runCmd:readable */
 include('..\\..\\helpers\\helpers_xxx_playlists.js');
 /* global sendToPlaylist:readable */
+include('..\\..\\main\\playlist_manager\\playlist_manager_listenbrainz.js');
+/* global ListenBrainz:readable, SimpleCrypto:readable */
 include('..\\..\\helpers\\helpers_xxx_input.js');
 /* global Input:readable */
 include('..\\..\\helpers\\helpers_xxx_export.js');
@@ -154,6 +156,7 @@ function onLbtnUpSettings({ bShowZ = true, readmes } = {}) {
 		? this.axis.y.tf === '#LISTENS#'
 		: false;
 	const bListensPerPeriod = bListens && bHasX && timePeriods.has(this.axis.x.tf);
+	// Gelpers
 	const inputTF = (axis = 'x', bCopyCurrent = false) => {
 		axis = axis.toLowerCase();
 		if (bCopyCurrent) {
@@ -175,6 +178,34 @@ function onLbtnUpSettings({ bShowZ = true, readmes } = {}) {
 			};
 		}
 	};
+	const lb = ListenBrainz;
+	const bEncrypted = properties.lBrainzEncrypt[1];
+	const bListenBrainz = isString(properties.lBrainzToken[1]);
+	const getToken = () => lb.decryptToken({ lBrainzToken: properties.lBrainzToken[1], bEncrypted });
+	async function checkLBToken(lBrainzToken = properties.lBrainzToken[1]) {
+		if (!isString(lBrainzToken)) {
+			const encryptToken = '********-****-****-****-************';
+			const currToken = properties.lBrainzEncrypt[1] ? encryptToken : properties.lBrainzToken[1];
+			try { lBrainzToken = utils.InputBox(window.ID, 'Enter ListenBrainz user token:', window.FullPanelName, currToken, true); }
+			catch (e) { return false; } // eslint-disable-line no-unused-vars
+			if (lBrainzToken === currToken || lBrainzToken === encryptToken) { return false; }
+			if (isString(lBrainzToken)) {
+				if (!(await lb.validateToken(lBrainzToken))) { fb.ShowPopupMessage('ListenBrainz Token not valid.', 'ListenBrainz'); return false; }
+				const answer = WshShell.Popup('Do you want to encrypt the token?', 0, window.FullPanelName, popup.question + popup.yes_no);
+				if (answer === popup.yes) {
+					let pass = '';
+					try { pass = utils.InputBox(window.ID, 'Enter a password:\n(will be required on every use)', window.FullPanelName, pass, true); }
+					catch (e) { return false; } // eslint-disable-line no-unused-vars
+					if (!isString(pass)) { return false; }
+					lBrainzToken = new SimpleCrypto(pass).encrypt(lBrainzToken);
+				}
+				properties.lBrainzEncrypt[1] = answer === popup.yes;
+			}
+			properties.lBrainzToken[1] = lBrainzToken;
+			overwriteProperties(properties);
+		}
+		return true;
+	}
 	// Header
 	menu.newEntry({ entryText: this.title.key.cut(50), flags: MF_GRAYED });
 	menu.newSeparator();
@@ -628,6 +659,37 @@ function onLbtnUpSettings({ bShowZ = true, readmes } = {}) {
 	{	// Other
 		menu.newSeparator();
 		const subMenu = menu.newMenu('Other settings');
+		{
+			const subMenuTwo = menu.newMenu('ListenBrainz integration', subMenu);
+			menu.newEntry({
+				menuName: subMenuTwo, entryText: 'Set token...', func: async () => {
+					const bDone = await checkLBToken('');
+					return bDone;
+				}
+			});
+			menu.newCheckMenuLast(() => isString(properties.lBrainzToken[1]));
+			menu.newEntry({
+				menuName: subMenuTwo, entryText: 'Retrieve token from other panels...', func: () => {
+					this.lBrainzTokenListener = true;
+					let cache = { token: properties.lBrainzToken[1], encrypted: properties.lBrainzEncrypt[1] };
+					window.NotifyOthers('xxx-scripts: lb token', null);
+					setTimeout(() => {
+						this.lBrainzTokenListener = false;
+						fb.ShowPopupMessage('ListenBrainz token report:\n\nOld value:  ' + cache.toStr({ bClosure: true }) + '\nNew value:  ' + { token: properties.lBrainzToken[1], encrypted: properties.lBrainzEncrypt[1] }.toStr({ bClosure: true }), 'ListenBrainz');
+					}, 1500);
+				}
+			});
+			menu.newEntry({
+				menuName: subMenuTwo, entryText: 'Open user profile' + (bListenBrainz ? '' : '\t(token not set)'), func: async () => {
+					if (!await checkLBToken()) { return; }
+					const token = bListenBrainz ? getToken() : null;
+					if (!token) { return; }
+					const user = await lb.retrieveUser(token);
+					if (isString(user)) { _runCmd('CMD /C START https://listenbrainz.org/user/' + user, false); }
+				}, flags: bListenBrainz ? MF_STRING : MF_GRAYED
+			});
+		}
+		menu.newSeparator(subMenu);
 		{
 			const subMenuTwo = menu.newMenu('Debug and testing', subMenu);
 			menu.newEntry({

@@ -1,5 +1,5 @@
 ﻿'use strict';
-//17/11/26
+//30/11/26
 
 if (!window.ScriptInfo.PackageId) { window.DefineScript('Timeline-SMP', { author: 'regorxxx', version: '3.2.0', features: { drag_n_drop: true, grab_focus: true } }); }
 
@@ -13,17 +13,19 @@ include('helpers\\helpers_xxx_file.js');
 include('helpers\\helpers_xxx_flags.js');
 /* global VK_LWIN:readable, dropMask:readable */
 include('helpers\\helpers_xxx_prototypes.js');
-/* global debounce:readable, isIntInf:readable, isInt:readable */
+/* global debounce:readable, isIntInf:readable, isInt:readable, isStringWeak:readable */
 include('helpers\\helpers_xxx_prototypes_smp.js');
 /* global extendGR:readable, checkCompatible:readable */
 include('helpers\\callbacks_xxx.js');
-/* global runDelayedEventListeners:readable*/
+/* global callbacksListener:readable, runDelayedEventListeners:readable*/
 include('main\\statistics\\statistics_xxx.js');
 /* global _chart:readable */
 include('main\\statistics\\statistics_xxx_menu.js');
 /* global createStatisticsMenu:readable, _menu:readable */
 include('main\\timeline\\timeline_helpers.js');
 /* global  _gdiFont:readable, MK_LBUTTON:readable, deepAssign:readable, RGB:readable, isJSON:readable, _scale:readable, isString:readable, isBoolean:readable, globSettings:readable, getDataAsync:readable, _qCond:readable, queryJoin:readable, getData:readable, getPlaylistIndexArray:readable, _t:readable, isArrayEqual:readable, queryReplaceWithCurrent:readable, isFbMetadbHandle:readable */
+include('main\\playlist_manager\\playlist_manager_listenbrainz.js');
+/* global ListenBrainz:readable */
 include('main\\timeline\\timeline_menus.js');
 /* global onLbtnUpPoint:readable, onDblLbtnPoint:readable, onLbtnUpSettings:readable, createBackgroundMenu:readable, Chroma:readable, onRbtnUpImportSettings:readable, WshShell:readable, popup:readable, Input:readable */
 include('main\\window\\window_xxx_background.js');
@@ -237,6 +239,8 @@ let properties = {
 		multipleSelection: false
 	}), { func: isJSON, forceDefaults: true }],
 	dataRefreshRate: ['Data refresh max rate (ms)', 250, { func: isIntInf, range: [[0, Infinity]] }],
+	lBrainzToken: ['ListenBrainz user token', '', { func: isStringWeak }],
+	lBrainzEncrypt: ['Encrypt ListenBrainz user token', false, { func: isBoolean }],
 	filePaths: ['External database paths', JSON.stringify({
 		listenBrainzArtists: _foldPath(folders.data + 'listenbrainz_artists.json'),
 		musicMapArtists: _foldPath(folders.data + 'musicmap_artists.json'),
@@ -539,6 +543,10 @@ newConfig.forEach((row) => row.forEach((config) => {
 			bProportional: config.axis.y.bProportional,
 			bRemoveDuplicates: dataSource.bRemoveDuplicates,
 			removeDuplicatesOptions: dataSource.removeDuplicatesOptions || {},
+			listenBrainz: {
+				token: properties.lBrainzToken[1],
+				bOffline: true
+			},
 			filePaths
 		});
 		if (!bAsync) { config.data = config.data(); }
@@ -644,6 +652,10 @@ charts.forEach((/** @type {_chart} */ chart, i) => {
 				removeDuplicatesOptions: {
 					...dataSource.removeDuplicatesOptions,
 					...(Object.hasOwn(entry, 'removeDuplicatesOptions') ? entry.removeDuplicatesOptions : {})
+				},
+				listenBrainz: {
+					token: properties.lBrainzToken[1],
+					bOffline: true
 				},
 				filePaths
 			}),
@@ -1382,6 +1394,20 @@ charts.some((chart) => {
 			}
 		});
 	}
+	// Share ListenBrainz Token
+	if (!properties.lBrainzToken[1].length) {
+		callbacksListener.lBrainzTokenListener = true;
+		setTimeout(() => window.NotifyOthers('xxx-scripts: lb token', null), 3000);
+		setTimeout(() => { callbacksListener.lBrainzTokenListener = false; }, 6000);
+	}
+	const lBrainzToken = properties.lBrainzToken[1];
+	const bEncrypted = properties.lBrainzEncrypt[1];
+	if (lBrainzToken.length && !bEncrypted) {
+		ListenBrainz.validateToken(lBrainzToken, true).then((bValid) => { // Omit network errors
+			if (!bValid) { ListenBrainz.consoleError('Token can not be validated.'); }
+		});
+	}
+
 }
 
 globProfiler.Print('callbacks');
